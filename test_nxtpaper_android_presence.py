@@ -37,36 +37,38 @@ class AndroidPresenceTests(unittest.TestCase):
                     (proc / "42/cmdline").write_bytes(command)
             env = dict(os.environ, PRESENCE_PID_FILE=(root / "guard.pid").as_posix(), PRESENCE_PROC_ROOT=proc.as_posix())
             prefix = "PATH=/usr/bin:/bin:$PATH\nkill() { [ \"$1\" = -0 ] || exit 99; return " + ("0" if alive else "1") + "; }\n"
-            result = subprocess.run([fixtures.SHELL, "-c", prefix + PRESENCE + '\nprintf "%s:%s\\n" "$live" "$live_known"'],
+            result = subprocess.run([fixtures.SHELL, "-c", prefix + PRESENCE + '\nprintf "%s:%s:%s\\n" "$live" "$live_known" "$dead_valid_pid"'],
                                     env=env, capture_output=True, text=True, timeout=45)
             self.assertEqual(result.returncode, 0, result.stderr)
             return result.stdout.strip()
 
     def test_no_controller_evidence_is_absent(self):
-        self.assertEqual(self.presence(None, process=False, alive=False), "0:0")
+        self.assertEqual(self.presence(None, process=False, alive=False), "0:0:0")
 
     def test_current_process_requires_matching_start_boot_and_command(self):
-        self.assertEqual(self.presence("42:50:current-boot"), "1:1")
+        self.assertEqual(self.presence("42:50:current-boot"), "1:1:0")
 
     def test_denied_inspection_remains_possibly_live(self):
-        self.assertEqual(self.presence("42:50:current-boot", readable=False), "1:0")
+        self.assertEqual(self.presence("42:50:current-boot", readable=False), "1:0:0")
 
     def test_malformed_existing_evidence_is_not_absence(self):
-        self.assertEqual(self.presence("not-a-token"), "1:0")
-        self.assertEqual(self.presence("42:bad:wrong-boot", readable=False), "1:0")
+        self.assertEqual(self.presence("not-a-token"), "1:0:0")
+        self.assertEqual(self.presence("42:bad:wrong-boot", readable=False), "1:0:0")
+        self.assertEqual(self.presence("0:50:old-boot", readable=False), "1:0:0")
 
     def test_previous_boot_token_is_safely_stale(self):
-        self.assertEqual(self.presence("42:50:old-boot", readable=False), "0:0")
+        self.assertEqual(self.presence("42:50:old-boot", readable=False), "0:0:1")
 
     def test_reused_pid_or_different_command_is_stale(self):
-        self.assertEqual(self.presence("42:50:current-boot", start="60"), "0:0")
-        self.assertEqual(self.presence("42:50:current-boot", command=b"unrelated\x00"), "0:0")
+        self.assertEqual(self.presence("42:50:current-boot", start="60"), "0:0:1")
+        self.assertEqual(self.presence("42:50:current-boot", command=b"unrelated\x00"), "0:0:1")
 
     def test_missing_process_with_visible_proc_and_failed_liveness_is_absent(self):
-        self.assertEqual(self.presence("42:50:current-boot", process=False, alive=False), "0:0")
+        self.assertEqual(self.presence("42:50:current-boot", process=False, alive=False), "0:0:1")
 
     def test_legacy_pid_alone_is_not_fully_identified(self):
-        self.assertEqual(self.presence("42"), "1:0")
+        self.assertEqual(self.presence("42"), "1:0:0")
+        self.assertEqual(self.presence("42", process=False, alive=False), "0:0:0")
 
 
 if __name__ == "__main__":

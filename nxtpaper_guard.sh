@@ -1458,7 +1458,11 @@ guard_main() {
             [ "$native_result" != 2 ] || { ERROR_CODE=NATIVE_PRESET_MISMATCH; break; }
             NATIVE_READ_FAILURES=$((NATIVE_READ_FAILURES + 1))
             guard_log "native read unavailable attempt=$NATIVE_READ_FAILURES phase=$PHASE deadline=$DEADLINE"
-            [ "$NATIVE_READ_FAILURES" -lt 3 ] || { ERROR_CODE=NATIVE_STATE_READ_FAILED; break; }
+            case "$PHASE" in
+              WAIT_SWITCH|IDLE|WAIT_OFF) max_native_read_failures=10 ;;
+              *) max_native_read_failures=3 ;;
+            esac
+            [ "$NATIVE_READ_FAILURES" -lt "$max_native_read_failures" ] || { ERROR_CODE=NATIVE_STATE_READ_FAILED; break; }
             # A stale snapshot must never authorize a native mode command.
             guard_publish || break
             guard_duration_request || break

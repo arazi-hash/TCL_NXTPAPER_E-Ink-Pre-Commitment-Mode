@@ -62,6 +62,8 @@ class MainActivity : AppCompatActivity() {
     private var setupDetailsExpanded = false
     private var setupWasQualified: Boolean? = null
     private var nextResumeStartsVisit = false
+    private lateinit var autoResumePolicy: AutoResumePolicy
+    private var controllerAttentionShown = false
 
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -78,7 +80,7 @@ class MainActivity : AppCompatActivity() {
             if (!visible) return
             refreshConnectionAndHardware()
             if (GuardRuntime.isAuthorized() && !actionInFlight && !diagnosisInFlight) {
-                runAction(GuardRuntime.Action.STATUS)
+                runAction(nextVisitAction())
             }
             if (GuardRuntime.isAuthorized() && !setupInFlight && !diagnosisInFlight) {
                 runSetup(if (setupSnapshot.assessment == null) GuardRuntime.SetupAction.CHECK else GuardRuntime.SetupAction.STATUS)
@@ -92,10 +94,8 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 refreshConnectionAndHardware()
                 if (grant == PackageManager.PERMISSION_GRANTED && !actionInFlight) {
-                    runAction(
-                        if (GuardRuntime.desired(this)) GuardRuntime.Action.START
-                        else GuardRuntime.Action.STATUS
-                    )
+                    autoResumePolicy.reset()
+                    runAction(nextVisitAction())
                 }
             }
         }
@@ -106,7 +106,7 @@ class MainActivity : AppCompatActivity() {
             if (::tvShizukuStatus.isInitialized) {
                 refreshConnectionAndHardware()
                 if (visible && GuardRuntime.isAuthorized() && !actionInFlight) {
-                    runAction(GuardRuntime.Action.STATUS)
+                    runAction(nextVisitAction())
                 }
             }
         }
@@ -114,6 +114,7 @@ class MainActivity : AppCompatActivity() {
 
     private val binderDeadListener = Shizuku.OnBinderDeadListener {
         runOnUiThread {
+            autoResumePolicy.reset()
             lastResult = GuardRuntime.Result("DISCONNECTED")
             hasStatusResult = false
             if (::tvShizukuStatus.isInitialized) refreshConnectionAndHardware()
@@ -133,6 +134,7 @@ class MainActivity : AppCompatActivity() {
             savedInstanceState?.getBoolean("setup_guide_handled") ?: false,
             savedInstanceState?.getString("setup_guide_visit"), guideVisitToken()))
         setupDetailsExpanded = savedInstanceState?.getBoolean("setup_details_expanded") ?: false
+        autoResumePolicy = AutoResumePolicy(savedInstanceState?.getBoolean("auto_resume_attempted") ?: false)
 
         tvShizukuStatus = findViewById(R.id.tvShizukuStatus)
         tvHardwareState = findViewById(R.id.tvHardwareState)
@@ -267,6 +269,7 @@ class MainActivity : AppCompatActivity() {
         if (!isChangingConfigurations) {
             nextResumeStartsVisit = true
             setupGuidePolicy.beginVisit()
+            autoResumePolicy.reset()
             guideVisitGeneration++
         }
         setupGuideDialog?.dismiss()
@@ -277,6 +280,7 @@ class MainActivity : AppCompatActivity() {
         outState.putBoolean("setup_guide_handled", setupGuidePolicy.handledThisVisit)
         outState.putString("setup_guide_visit", guideVisitToken())
         outState.putBoolean("setup_details_expanded", setupDetailsExpanded)
+        outState.putBoolean("auto_resume_attempted", autoResumePolicy.attempted)
         super.onSaveInstanceState(outState)
     }
 
@@ -318,6 +322,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun nextVisitAction(): GuardRuntime.Action =
+        if (autoResumePolicy.shouldAutoStart(GuardRuntime.desired(this), setupSnapshot.trial.active)) {
+            GuardRuntime.Action.START
+        } else GuardRuntime.Action.STATUS
+
     private fun stopGuard() {
         runAction(GuardRuntime.Action.STOP)
     }
@@ -345,6 +354,9 @@ class MainActivity : AppCompatActivity() {
                 actionError = null
             } else if (action !in setOf(GuardRuntime.Action.STATUS, GuardRuntime.Action.SET_DURATION) && result.error != null) {
                 actionError = result.error
+            }
+            if (action == GuardRuntime.Action.START && result.error == null && isGuardActive() && setupSnapshot.controllerPresent) {
+                runSetup(GuardRuntime.SetupAction.CHECK)
             }
             refreshConnectionAndHardware()
         }
@@ -496,15 +508,23 @@ class MainActivity : AppCompatActivity() {
         val phase = snapshot.trial.phase
         val ownerBusy = setupCommands.ownerWorkPending
         val trialNeedsAttention = snapshot.trial.active || phase == "PASSED"
+        val controllerNeedsAttention = authorized && ((snapshot.controllerPresent && !isGuardActive()) || lastResult.phase == "UPDATE_REQUIRED")
         if (snapshot.assessment != null) {
             if (snapshot.qualified && setupWasQualified != true) setupDetailsExpanded = false
             setupWasQualified = snapshot.qualified
+        }
+        if (controllerNeedsAttention && !controllerAttentionShown) {
+            setupDetailsExpanded = true
+            controllerAttentionShown = true
+        } else if (!controllerNeedsAttention) {
+            controllerAttentionShown = false
         }
         if (trialNeedsAttention) setupDetailsExpanded = true
         findViewById<View>(R.id.layoutSetupDetails).visibility = if (setupDetailsExpanded) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.tvSetupSummary).setText(when {
             !authorized -> R.string.setup_summary_connect
             trialNeedsAttention -> R.string.setup_summary_testing
+            controllerNeedsAttention -> R.string.setup_summary_attention
             snapshot.qualified -> R.string.setup_summary_ready
             phase in setOf("FAILED", "UNKNOWN") || snapshot.error != null -> R.string.setup_summary_attention
             snapshot.assessment?.level == SupportAssessment.Level.UNSUPPORTED -> R.string.setup_summary_attention

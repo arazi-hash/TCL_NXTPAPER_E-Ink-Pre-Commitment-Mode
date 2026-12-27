@@ -1,17 +1,20 @@
 # NXTPAPER_E-Ink-Pre-Commitment-Mode
 
-**Designed for compatible TCL NXTPAPER phones with native Max Ink; compatibility testing is required.**
+**The dedicated open-source attention pre-commitment tool built specifically for TCL NXTPAPER hardware.**
 
-Release target `1.0.6-beta.3` / code `9` opens the website in the language selected
-in the app. It includes the clearer setup explanations and compatibility
-reporting introduced in beta.2. The tested reference is the TCL NXTPAPER 70 Pro
-T807D/Frida on Android 16 AMD9. Other eligible phones and system builds must pass
-setup on the exact handset. Push/cycle buttons need a separate reviewed adapter.
+This project turns the physical TCL NXTPAPER switch/button into an enforceable commitment to distraction-free reading and digital minimalism, powered by native Max Ink and Shizuku. We specialize exclusively in the TCL NXTPAPER hardware ecosystem.
+
+Release target `1.0.6-beta.4` / code `10` adds automatic recovery of proven-dead
+stale locks, automatic guard resume when reopening or restarting the app, and
+improved tolerance for brief idle Android `settings` hiccups. The tested
+reference is the TCL NXTPAPER 70 Pro T807D/Frida on Android 16 AMD9. Other
+eligible phones and system builds must pass setup on the exact handset.
+Push/cycle buttons need a separate reviewed adapter.
 See [compatibility](docs/COMPATIBILITY.md) and [handset evidence](FINDINGS.md).
 
 ## App setup
 
-1. Install the [GitHub beta](https://github.com/arazi-hash/AnalogAnchor_NXTPAPER_E-Ink-Pre-Commitment-Mode/releases/tag/v1.0.6-beta.3), start official Shizuku, and grant access to this app.
+1. Install the [GitHub beta](https://github.com/arazi-hash/TCL_NXTPAPER_E-Ink-Pre-Commitment-Mode/releases/tag/v1.0.6-beta.4), start official Shizuku, and grant access to this app.
 2. Open the **Phone setup** controls. Read the experimental status and native recovery instructions. Checks inspect the phone before sending any mode commands. An existing live or uncertain controller must be resolved safely before setup can run.
 3. Follow the genuine physical Normal → Max Ink → Normal test. Confirm that TCL's full native reading environment and selected-app restrictions appeared.
 4. Follow the bounded software entry, re-entry and restoration test. It runs independently of the activity, so the native launcher hiding the app does not erase progress. **Cancel test** immediately attempts restoration; it never starts a commitment or a five-minute Stop wait.
@@ -65,14 +68,25 @@ Use JDK 17, Android SDK platform36/build-tools36.0.0 and each PC's ignored `nxtp
 
 From the repository root, run `python -m unittest -q`. Shell regressions need Git for Windows `sh.exe` and use fake Android commands; they do not operate the phone. [FINDINGS.md](FINDINGS.md) distinguishes historical results from current beta checks.
 
-The public beta.1, beta.2 and beta.3 APKs share a signing certificate and support an
-in-place update. Older development and private acceptance copies use a different
-certificate and need a coordinated migration that protects existing app data.
+The public beta.1, beta.2, beta.3, and beta.4 APKs share a signing certificate
+and support in-place updates. Older development and private acceptance copies use
+a different certificate and need a coordinated migration that protects existing
+app data (including removing any retained clone-profile package data before
+installing the public release).
 Release builds require the permanent private key, which is stored outside Git.
 See [release/signing and acceptance gates](docs/RELEASE.md), [release notes](RELEASE_NOTES.md)
 and [tester-experience handoff](HANDOFF/tasks/tester-experience-2026-11-07.md).
 
 The existing [GitHub repository](https://github.com/arazi-hash/AnalogAnchor_NXTPAPER_E-Ink-Pre-Commitment-Mode) is the release source. GitHub prerelease and ShizuCoreFetch are the first intended channels; metadata alone does not mean the app is listed. IzzyOnDroid eligibility is separate because of its current AI-code policy. Source is [Apache-2.0](LICENSE); dependencies retain their [own notices](THIRD_PARTY_NOTICES.md).
+
+## Contributing and community device profiles
+
+We welcome contributions from owners of all TCL NXTPAPER hardware!
+
+- **Read the [Contributing Guide](CONTRIBUTING.md)** for developer environment setup, coding guidelines, and safety principles.
+- **Add a TCL Device Profile**: Have an untested TCL model or new firmware? Follow our [Guide to Adding TCL Device Profiles](docs/ADDING_TCL_PROFILES.md) and submit a profile using our [TCL Profile Issue Template](https://github.com/arazi-hash/AnalogAnchor_NXTPAPER_E-Ink-Pre-Commitment-Mode/issues/new?template=tcl_model_profile.yml).
+- **Report Setup Results**: Submit your handset's guided setup test results directly through the [GitHub compatibility form](https://github.com/arazi-hash/AnalogAnchor_NXTPAPER_E-Ink-Pre-Commitment-Mode/issues/new?template=compatibility.yml).
+- **Localization**: Help translate UI strings to additional languages in `nxtpaper_guard/app/src/main/res/values-*/strings.xml`.
 
 
 ## Original USB-connected PC demo (historical evidence)

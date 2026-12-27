@@ -1,15 +1,15 @@
 # NXTPAPER_E-Ink-Pre-Commitment-Mode release and signing
 
-The release target is `1.0.6-beta.3`, version code `9`, at Git tag
-`v1.0.6-beta.3`. Consult [FINDINGS.md](../FINDINGS.md) for recorded handset checks
+The release target is `1.0.6-beta.4`, version code `10`, at Git tag
+`v1.0.6-beta.4`. Consult [FINDINGS.md](../FINDINGS.md) for recorded handset checks
 and [the handoff](../HANDOFF/LATEST.md) for publication status.
 
-The 7 November beta.1 phone trials used a private acceptance copy signed with the
-installation's existing identity. Its APK contents matched the published
-`1.0.6-beta.1` / code `7` apart from signing metadata.
-The public beta.1, beta.2 and beta.3 APKs use the same package and permanent public
-certificate. Beta.3 supports an in-place update from either earlier public beta.
-Migration from private or development copies is documented below.
+The 27 December beta.4 phone trials ran directly on the permanent public release
+APK (`versionCode=10`, permanent certificate `434a6ec4...`) installed cleanly in
+User 0 after purging a leftover uninstalled-with-data User 100 (`cloneUser`) stub
+from the older private-signed copy. The public beta.1, beta.2, beta.3, and beta.4
+APKs use the same package and permanent public certificate and support in-place
+updates. Migration from private or development copies is documented below.
 
 ## Build on either PC
 
@@ -52,7 +52,7 @@ python scripts/verify_publication.py --schema logs/shizu-store-schema-2026-11-07
 
 Obtain the schema on another PC from
 https://raw.githubusercontent.com/elhizazi1/shizu-store-docs/main/schema.json .
-Verify the beta.3 public APK against the permanent public certificate. The
+Verify the beta.4 public APK against the permanent public certificate. The
 verifier reports the schema and APK hashes. Add `--require-screenshots` once the
 reviewed captures are ready.
 
@@ -60,7 +60,7 @@ reviewed captures are ready.
 python scripts/verify_publication.py --schema logs/shizu-store-schema-2026-11-07.json --apk PATH --certificate 434a6ec4f84e1720f8f05e826fe2ccc0d148c47df73e561eac02d1b6f0845202
 ```
 
-Before publishing, confirm that the metadata refers to the beta.3 tag and APK URL
+Before publishing, confirm that the metadata refers to the beta.4 tag and APK URL
 and run the final publication checks against that metadata and artifact.
 
 ## Existing development installation migration
@@ -87,6 +87,12 @@ it does not claim the permanent public signer was installed on the founder's pho
 Never attach this private acceptance copy to a public release.
 
 ## Physical acceptance gate
+
+For beta.4, verify clean User 0 installation on the permanent public certificate,
+guided physical + software setup qualification, normal Start (`WAIT_SWITCH`),
+automatic previous-boot stale-lock recovery on cold app restart, automatic
+same-boot dead-daemon lock recovery on warm app reopen, and automatic recovery
+from a stale `ERROR` cache on app reopen. Record results in FINDINGS.md.
 
 For beta.3, the website destination follows the current app language. Verify
 both website locales. The native controller and compatibility data match beta.2
@@ -137,12 +143,12 @@ redacted report. Do not add unsupported privacy fields to Shizu metadata.
 ## GitHub and ShizuCoreFetch
 
 The existing repository is
-https://github.com/arazi-hash/AnalogAnchor_NXTPAPER_E-Ink-Pre-Commitment-Mode .
+https://github.com/arazi-hash/TCL_NXTPAPER_E-Ink-Pre-Commitment-Mode .
 Do not create a duplicate. Source/release notes must identify the exact reviewed
 commit. After verifying the changed behavior and the signed artifact, publish a
-GitHub prerelease at `v1.0.6-beta.3`. Attach only:
+GitHub prerelease at `v1.0.6-beta.4`. Attach only:
 
-- `E-Ink-Precommitment-Mode-1.0.6-beta.3.apk`
+- `E-Ink-Precommitment-Mode-1.0.6-beta.4.apk`
 - Its SHA256 sidecar and release notes/public signing fingerprint.
 
 Do not attach the private recovery kit, development APKs, signing material, raw

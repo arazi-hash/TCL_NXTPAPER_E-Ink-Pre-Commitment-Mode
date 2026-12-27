@@ -1,5 +1,39 @@
 # Verified NXTPAPER controls
 
+## Beta.4 handset checks — 27 December 2026, 1.0.6-beta.4 / code 10
+
+The founder's TCL NXTPAPER 70 Pro **T807D / Frida, Android 16 AMD9** migrated
+cleanly onto the **permanent public signing certificate**
+(`434a6ec4f84e1720f8f05e826fe2ccc0d148c47df73e561eac02d1b6f0845202`) on User 0
+after purging an uninstalled-with-data User 100 (`cloneUser`) remnant from the
+earlier private-signed beta.2 installation and clearing a stale previous-boot
+(`/data/local/tmp/nxtpaper_guard.lock` / `.pid`) record via `reset-stale`.
+
+- **APK verified:** `E-Ink-Precommitment-Mode-1.0.6-beta.4.apk` (`versionCode=10`,
+  non-debuggable, permanent public signer `434a6ec4...`), SHA-256
+  `38343dcf011bfc1b2556a4fb5920a6f4742a89aff99073ebd87fdc11f63d89a`.
+- **Guided setup passed end-to-end:** Genuine physical Normal → Max Ink → Normal
+  proof with owner confirmation of full native Max Ink and app restrictions,
+  followed by software exit while the switch remained Ink, software entry and
+  Normal restoration with the switch in Normal, and final owner confirmation
+  (`QUALIFIED`, binding `6d808411...`, controller `9f660cdd...`).
+- **Live start & auto-resume verified on handset:**
+  1. Tapping **Start** launched `nxtpaper_guard.sh` + `getevent -lt /dev/input/event2`
+     and settled cleanly to `WAIT_SWITCH`.
+  2. **Previous-boot stale lock + cold restart:** Stopping the daemon, planting a
+     previous-boot PID (`021b62ef-...`) and `nxtpaper_guard.lock/`, force-stopping
+     the app, and relaunching with zero UI taps automatically cleared the stale
+     lock/PID and resumed `nxtpaper_guard.sh` into `WAIT_SWITCH`.
+  3. **Same-boot `SIGKILL` + warm reopen:** Killing the live daemon with `SIGKILL`
+     (leaving `nxtpaper_guard.lock/` behind) and reopening the app from Home with
+     zero taps automatically recovered the dead lock and resumed into `WAIT_SWITCH`.
+  4. **Stale `ERROR` state cache + warm reopen:** Writing a dead
+     `ERROR:...NATIVE_STATE_READ_FAILED` state file and reopening the app with
+     zero taps automatically cleared the stale error cache and resumed into
+     `WAIT_SWITCH` with `Ready on this phone` and zero error banner.
+- **Automated suites:** Python/shell regression suite passed **278/278** (`OK`);
+  Android Gradle `testDebugUnitTest`, `lintDebug`, and `assembleRelease` passed.
+
 ## Beta.2 handset checks — 8 November 2026
 
 The 70 Pro T807D / Frida on Android 16 AMD9 completed a fresh guided test on a

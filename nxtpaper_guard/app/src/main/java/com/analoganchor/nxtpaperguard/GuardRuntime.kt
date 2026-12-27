@@ -97,6 +97,7 @@ object GuardRuntime {
                             requireGuard(before.phase != "UPDATE_REQUIRED", R.string.guard_update_required)
                             if (before.phase == "STOPPED") {
                                 requireQualified(app)
+                                recoverStaleBeforeStart()
                                 deployController()
                             }
                             val configured = parse(shell("/system/bin/sh $SCRIPT set-duration $duration"))
@@ -452,12 +453,22 @@ object GuardRuntime {
     }
 
     /** Hold the same shell mutex used by both controllers while replacing stopped files. */
-    private fun deployFiles(files: Map<String, ByteArray>) {
+    private fun deployFiles(files: Map<String, ByteArray>, allowDeadGuardLock: Boolean = false) {
         val writes = files.entries.joinToString("\n") { (path, bytes) ->
             val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
             val mode = if (path == PROFILE) "600" else "700"
             "printf '%s' '$encoded' | base64 -d > $path.pending && chmod $mode $path.pending && mv $path.pending $path || exit 1"
         }
+        val deadLockCleanup = if (!allowDeadGuardLock) "" else """
+            if [ "${'$'}live" = 0 ] && [ "${'$'}dead_valid_pid" = 1 ] && [ -d $LOCK_DIR ] &&
+                [ ! -e /data/local/tmp/nxtpaper_setup.pid ] && [ ! -d /data/local/tmp/nxtpaper_setup.lock ]; then
+                rm -f $LOCK_DIR/input.fifo $LOCK_DIR/physical $LOCK_DIR/physical.tmp \
+                    $LOCK_DIR/getevent.pid $LOCK_DIR/getevent.pid.tmp \
+                    $LOCK_DIR/reader.pid $LOCK_DIR/reader.pid.tmp \
+                    $LOCK_DIR/writer.pid $LOCK_DIR/writer.pid.tmp $LOCK_DIR/monitor.error
+                rmdir $LOCK_DIR 2>/dev/null && rm -f $PID || exit 1
+            fi
+        """.trimIndent()
         shell("""
             mkdir /data/local/tmp/nxtpaper_guard.operation.lock || exit 1
             trap 'rm -f /data/local/tmp/nxtpaper_guard.operation.lock/boot; rmdir /data/local/tmp/nxtpaper_guard.operation.lock' EXIT
@@ -465,6 +476,7 @@ object GuardRuntime {
             case "${'$'}operation_boot" in ''|*[!a-zA-Z0-9-]*) exit 1 ;; esac
             printf '%s\n' "${'$'}operation_boot" > /data/local/tmp/nxtpaper_guard.operation.lock/boot || exit 1
             ${livePidCheck()}
+            $deadLockCleanup
             [ "${'$'}live" = 0 ] && [ ! -d $LOCK_DIR ] && [ ! -e /data/local/tmp/nxtpaper_setup.pid ] && [ ! -d /data/local/tmp/nxtpaper_setup.lock ] || exit 1
             $writes
         """.trimIndent(), timeoutSeconds = 20)
@@ -504,16 +516,55 @@ object GuardRuntime {
         requireQualified(context)
         val checked = compatibility()
         requireGuard(checked.verdict == GuardCompatibility.Verdict.VERIFIED, compatibilityError(checked))
+        recoverStaleBeforeStart()
         deployController()
+        if (previous.phase == "ERROR") {
+            // Clear a stale ERROR cache from a confirmed-dead run so awaitReady()
+            // never mistakes the previous error for a new daemon startup failure.
+            shell("""
+                ${livePidCheck()}
+                if [ "${'$'}live" = 0 ] && [ -r $STATE_FILE ] && grep -q '^ERROR:' $STATE_FILE; then
+                    rm -f $STATE_FILE
+                fi
+            """.trimIndent())
+        }
         shell("nohup /system/bin/sh $SCRIPT > /data/local/tmp/nxtpaper_guard.start.log 2>&1 < /dev/null &")
         return awaitReady()
+    }
+
+    private fun recoverStaleBeforeStart() {
+        val hasStaleArtifacts = shell("""
+            ${livePidCheck()}
+            if [ "${'$'}live" = 0 ] && [ ! -e /data/local/tmp/nxtpaper_setup.pid ] && [ ! -d /data/local/tmp/nxtpaper_setup.lock ] &&
+                { [ -e $PID ] || [ -d $LOCK_DIR ] || [ -d /data/local/tmp/nxtpaper_guard.operation.lock ]; }; then
+                printf stale
+            fi
+        """.trimIndent()) == "stale"
+        if (!hasStaleArtifacts) return
+        // Bundled reset-stale safely clears only records proven to belong to a previous boot
+        // (including a stale previous-boot operation.lock). Live, same-boot, malformed, or
+        // unrecognized records remain untouched.
+        runCatching { shell("/system/bin/sh -s reset-stale", requireNotNull(asset)) }
+    }
+
+    private fun controllerUpToDate(): Boolean {
+        val expectedScript = sha256(requireNotNull(asset))
+        val expectedProfile = sha256(requireNotNull(profileAsset))
+        return shell("""
+            if [ "${'$'}(cat $VERSION 2>/dev/null)" = '$controllerId' ] &&
+                [ "${'$'}(sha256sum $SCRIPT 2>/dev/null | cut -d ' ' -f 1)" = '$expectedScript' ] &&
+                [ "${'$'}(sha256sum $PROFILE 2>/dev/null | cut -d ' ' -f 1)" = '$expectedProfile' ]; then
+                printf match
+            fi
+        """.trimIndent()) == "match"
     }
 
     private fun deployController() {
         // Recheck at deployment, not just the earlier UI/status sample. Never replace a live daemon.
         requireGuard(shell("${livePidCheck()}\nprintf '%s' \"${'$'}live\"") != "1", R.string.error_stop_before_retry)
         requireGuard(shell("if [ -e /data/local/tmp/nxtpaper_setup.pid ] || [ -d /data/local/tmp/nxtpaper_setup.lock ]; then printf busy; fi").isEmpty(), R.string.setup_busy)
-        deployFiles(mapOf(PROFILE to requireNotNull(profileAsset), SCRIPT to requireNotNull(asset)))
+        if (controllerUpToDate()) return
+        deployFiles(mapOf(PROFILE to requireNotNull(profileAsset), SCRIPT to requireNotNull(asset)), allowDeadGuardLock = true)
         shell("printf '%s' '$controllerId' > $VERSION")
     }
 
@@ -588,20 +639,21 @@ object GuardRuntime {
     private fun livePidCheck() = """
         live=0
         live_known=0
+        dead_valid_pid=0
         record=${'$'}(cat $PID 2>/dev/null)
         pid=${'$'}{record%%:*}
         if [ -e $PID ]; then
             # Existing evidence is possibly live until absence is established.
             # Denied process inspection must never authorize replacement.
             live=1
+            token_valid=0
             case "${'$'}pid" in
                 ''|*[!0-9]*) ;;
                 *)
                     rest=${'$'}{record#*:}
                     saved_start=${'$'}{rest%%:*}
                     saved_boot=${'$'}{rest#*:}
-                    token_valid=0
-                    printf '%s\n' "${'$'}record" | grep -Eq '^[0-9]+:[0-9]+:[a-zA-Z0-9-]+$' && token_valid=1
+                    printf '%s\n' "${'$'}record" | grep -Eq '^[1-9][0-9]*:[0-9]+:[a-zA-Z0-9-]+$' && token_valid=1
                     actual_boot=${'$'}(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
                     if [ "${'$'}token_valid" = 1 ] && [ -n "${'$'}actual_boot" ] &&
                         [ -n "${'$'}saved_boot" ] && [ "${'$'}saved_boot" != "${'$'}actual_boot" ]; then
@@ -623,6 +675,7 @@ object GuardRuntime {
                         fi
                     fi ;;
             esac
+            if [ "${'$'}live" = 0 ] && [ "${'$'}token_valid" = 1 ]; then dead_valid_pid=1; fi
         fi
     """.trimIndent()
 

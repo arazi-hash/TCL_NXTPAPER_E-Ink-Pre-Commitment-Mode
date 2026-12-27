@@ -17,10 +17,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "local" / "publication-tools"))
-VERSION = "1.0.6-beta.3"
-CODE = 9
+VERSION = "1.0.6-beta.4"
+CODE = 10
 PACKAGE = "com.analoganchor.nxtpaperguard"
-REPOSITORY = "https://github.com/arazi-hash/AnalogAnchor_NXTPAPER_E-Ink-Pre-Commitment-Mode"
+REPOSITORY = "https://github.com/arazi-hash/TCL_NXTPAPER_E-Ink-Pre-Commitment-Mode"
 APK_NAME = f"E-Ink-Precommitment-Mode-{VERSION}.apk"
 OLD_DEBUG_CERT = "bb57ddf958f90324e214020a7f65e5aba9f4e3dd7ba1ebd6454868af8cb41d2e"
 

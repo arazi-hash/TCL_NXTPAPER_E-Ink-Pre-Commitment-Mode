@@ -884,7 +884,7 @@ printf 'commands='; cat "$COMMANDS"
         self.assertTrue(lines[0].startswith("STOPPED:"), lines)
         self.assertEqual(lines[1:], ["reads=3 ticks=1", "commands="])
 
-    def test_runtime_third_failed_read_ends_guard_and_clears_choice(self):
+    def test_runtime_idle_tolerates_transient_read_blips_and_ends_on_tenth_failure(self):
         lines = self.run_controller("""
 NEXT_DURATION=7200; guard_duration_save
 guard_clock() { NOW=$((NOW + 1)); }
@@ -904,7 +904,53 @@ cat "$DURATION_FILE"
 printf 'commands='; cat "$COMMANDS"
 """, protocol=True)
         self.assertIn(":UNKNOWN:NATIVE_STATE_READ_FAILED:300", lines[0])
-        self.assertEqual(lines[1:], ["reads=3", "test-boot:300", "commands="])
+        self.assertEqual(lines[1:], ["reads=10", "test-boot:300", "commands="])
+
+    def test_runtime_idle_recovers_after_nine_failed_reads_without_commands(self):
+        lines = self.run_controller("""
+guard_clock() { NOW=$((NOW + 1)); }
+guard_tools() { return 0; }
+guard_process_identity() { process_started=50; process_boot=test-boot; }
+guard_validate() { SWITCH_NODE=/dev/input/event9; }
+guard_start_monitor() { return 0; }
+guard_monitor_alive() { return 0; }
+guard_monitor_cleanup() { :; }
+reads=0; ticks=0
+guard_native_read() { reads=$((reads + 1)); [ "$reads" -ge 10 ]; }
+guard_tick() { ticks=$((ticks + 1)); STOP_REQUESTED=1; }
+sleep() { :; }
+guard_main start || exit 12
+printf 'reads=%s ticks=%s\n' "$reads" "$ticks"
+printf 'commands='; cat "$COMMANDS"
+""")
+        self.assertTrue(lines[0].startswith("STOPPED:"), lines)
+        self.assertEqual(lines[1:], ["reads=10 ticks=1", "commands="])
+
+    def test_runtime_active_phase_still_fails_on_third_consecutive_read_failure(self):
+        lines = self.run_controller("""
+NEXT_DURATION=7200; guard_duration_save
+guard_clock() { NOW=$((NOW + 1)); }
+guard_tools() { return 0; }
+guard_process_identity() { process_started=50; process_boot=test-boot; }
+guard_validate() { SWITCH_NODE=/dev/input/event9; }
+guard_start_monitor() { return 0; }
+guard_monitor_alive() { return 0; }
+guard_monitor_cleanup() { :; }
+reads=0
+guard_native_read() {
+  reads=$((reads + 1))
+  if [ "$reads" = 1 ]; then TSWT=1; INK=2; BOOK=1; APPLYING=0; ANIMATION=0; return 0; fi
+  return 1
+}
+guard_tick() { PHASE=COMMITTED; SESSION_START=1; DEADLINE=7201; }
+sleep() { :; }
+if guard_main start; then exit 12; fi
+printf 'reads=%s\n' "$reads"
+cat "$DURATION_FILE"
+printf 'commands='; cat "$COMMANDS"
+""", protocol=True)
+        self.assertIn(":NATIVE_STATE_READ_FAILED:300", lines[0])
+        self.assertEqual(lines[1:], ["reads=4", "test-boot:300", "commands="])
 
     def test_stopped_status_reads_choice_instead_of_old_stopped_cache(self):
         lines = self.run_controller("""

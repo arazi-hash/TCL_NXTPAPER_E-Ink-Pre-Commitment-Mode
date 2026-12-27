@@ -1,4 +1,16 @@
-# NXTPAPER_E-Ink-Pre-Commitment-Mode 1.0.6-beta.3
+# NXTPAPER_E-Ink-Pre-Commitment-Mode 1.0.6-beta.4
+
+Version code `10`. Git tag `v1.0.6-beta.4`.
+
+- **Automatic stale-lock recovery on start/resume:** Proven-dead previous-boot and same-boot controller locks no longer block starting or resuming the guard after a phone reboot or Shizuku restart. Live, unknown, and malformed records remain safely preserved.
+- **Automatic resume on app restart/reopen:** Reopening or restarting the app (or reconnecting Shizuku) automatically resumes an enabled guard (`WAIT_SWITCH`) without manual recovery steps, while never overriding Emergency Stop or renewing an active commitment timer.
+- **Idle read resilience:** While idle (`WAIT_SWITCH` / `IDLE` / `WAIT_OFF`), the background monitor now tolerates brief transient Android `settings` hiccups (up to 10 consecutive ticks without issuing any mode commands) while keeping the strict 3-tick fail-fast guard during active commitments.
+- **Clearer attention UI:** If an unrecoverable controller conflict is present, **Phone setup** surfaces an attention summary and opens recovery controls automatically instead of staying collapsed.
+
+Public beta.1, beta.2, and beta.3 installations can update in place using the same
+permanent certificate. [Release and migration instructions](docs/RELEASE.md)
+
+## Published 1.0.6-beta.3
 
 Version code `9`. Git tag `v1.0.6-beta.3`.
 

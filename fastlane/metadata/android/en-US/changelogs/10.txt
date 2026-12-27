@@ -1,0 +1,1 @@
+Automatically recover proven-dead stale locks and resume an enabled guard when reopening or restarting the app, and tolerate brief idle settings hiccups.

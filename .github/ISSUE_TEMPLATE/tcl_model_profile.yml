@@ -1,0 +1,46 @@
+name: New TCL NXTPAPER Device Profile
+description: Submit hardware parameters or request support for a new TCL NXTPAPER model or firmware build
+title: "[Profile] TCL Model / Build"
+labels: ["enhancement", "device-profile"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template to propose a new device profile for a TCL NXTPAPER phone or tablet.
+        Profiles allow the pre-commitment guard to recognize your phone's physical button and native Max Ink controls.
+        **Do NOT include serial numbers, IMEI, Wi-Fi MAC, or personal app lists.**
+  - type: input
+    id: model_name
+    attributes:
+      label: TCL Marketing Name & Model Number
+      description: e.g. TCL 50 Pro NXTPAPER (T708A) or TCL NXTPAPER 70 Pro (T807D)
+    validations:
+      required: true
+  - type: input
+    id: android_build
+    attributes:
+      label: Android Version & Build Fingerprint
+      description: e.g. Android 14 / `ro.build.fingerprint` from Settings → About
+    validations:
+      required: true
+  - type: dropdown
+    id: button_type
+    attributes:
+      label: Physical NXTPAPER Button / Switch Type
+      options:
+        - 2-position physical slider (Normal <-> Max Ink)
+        - Push / cycle button
+        - Other physical hardware switch
+    validations:
+      required: true
+  - type: textarea
+    id: input_observations
+    attributes:
+      label: Diagnostic Observations (from nxtpaper_diag.py or getevent)
+      description: Paste relevant output from `python nxtpaper_diag.py snapshot` or `getevent -S` showing the switch input node name (usually `tswt`).
+      render: text
+  - type: textarea
+    id: native_experience
+    attributes:
+      label: Native Max Ink Behavior
+      description: Describe what happens when you physically flip the button on stock firmware (does Max Ink launch? what launcher is displayed?).

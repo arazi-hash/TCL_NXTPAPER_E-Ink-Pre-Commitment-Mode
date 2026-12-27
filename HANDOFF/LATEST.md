@@ -1,14 +1,44 @@
-# Latest checkpoint — beta.3 live on GitHub, CoreFetch indexing pending
+# Project checkpoint
 
-8 November 2026, Bahrain. Founder authorized release and chose the exact name NXTPAPER_E-Ink-Pre-Commitment-Mode. [Detailed release record](tasks/corefetch-beta2-release-2026-11-08.md). The existing GitHub repository address and About description were preserved, as was the English and Arabic store description copy.
+Updated: 2026-12-27 09:03:00 +03:00 (Asia/Riyadh)
+Project / root: `C:\AnalogAnchor_NXTPAPER_Demo`
+Task / checkpoint owner: `1.0.6-beta.4` (`versionCode = 10`) — unblock reinstall, fix stale-lock recovery, auto-resume on app restart/reopen, idle read resilience, live TCL verification, and GitHub/ShizuCoreFetch publication
+Status: complete
 
-- Public prerelease [v1.0.6-beta.2](https://github.com/arazi-hash/AnalogAnchor_NXTPAPER_E-Ink-Pre-Commitment-Mode/releases/tag/v1.0.6-beta.2), code 8, tagged source 445f361. Verified direct public APK SHA256 a3c291cc62c7eabc9655b836d3150a0b8bb3659c695339d253a6d4fe4f465a81. The public API copy and sidecars matched. Default branch manifest points at the verified live APK and carries the exact Android app name.
-- The founder's 70 Pro AMD9 had a retained private-signer package record. Android rejected the public update with INSTALL_FAILED_UPDATE_INCOMPATIBLE. A private matching-signer APK installed in the owner profile and preserved retained clone-profile data. The guided Max Ink test, report/permission checks and final renamed build's UI checks passed. The phone was left in Normal with the guard stopped. Public beta.1 and beta.2 have the same permanent signer. Existing private copies require a separate migration to the public key.
-- GitHub Actions automatically verifies listing pushes. First run hit GitHub download HTTP 504. The checked public-asset fallback was pushed at 0124bec. [Run 42467846894](https://github.com/arazi-hash/AnalogAnchor_NXTPAPER_E-Ink-Pre-Commitment-Mode/actions/runs/42467846894) verified the beta.2 APK and signer, then timed out after 600 seconds waiting for the CoreFetch version and APK URL. Live CoreFetch still showed beta.1, including on an uncached read. CoreFetch controls indexing. Its current card title uses the existing repository slug. Fastlane has a shortened title due its 30-character limit.
-- 56 Android tests passed for the final build, release lint zero errors with 19 pre-existing warnings. No success percentage is available for other NXTPAPER models. The full beta.1 timing trials and beta.2 tester experience are recorded separately in FINDINGS.md.
+## Objective and latest user steering
 
-Next check the live CoreFetch list and details after indexing or rerun Verify CoreFetch sync. Keep private acceptance APKs, raw captures and pre-existing handoff archives local. No source or device operation remains in progress.
+Founder asked to diagnose why the physical NXTPAPER button stopped activating, why reinstalling the downloaded APK failed with *"please uninstall it again"*, install the right version on the connected TCL NXTPAPER 70 Pro (`XCCYGE8H79GEB6YD`), ensure the guard resumes on app restart/reopen without breaking again, and push `1.0.6-beta.4` (`versionCode = 10`) to GitHub for ShizuCoreFetch sync.
 
-The [GitHub Actions audit](tasks/github-storage-audit-2026-11-08.md) verified and archived one temporary Android test build locally, removed it from `arazi-hash/com.analoganchor.app`, and confirmed zero remaining Actions artifacts there. CoreFetch indexing is separate from storage.
+## Completed and saved
 
-The founder approved publication of the [website language update](tasks/website-language-2026-11-08.md). Public prerelease `v1.0.6-beta.3` / code 9 and the default branch manifest are live at `82888aa`. The public asset API download matched SHA256 `50421cf15038bcdfd4c42b1742f921c7ecd8b954ecad6eb57c3f37d01a30e294`. The direct GitHub download route returned HTTP 504 during verification. [CoreFetch check 42471030329](https://github.com/arazi-hash/AnalogAnchor_NXTPAPER_E-Ink-Pre-Commitment-Mode/actions/runs/42471030329) started, and the store still listed beta.1 on the final read. The TCL remains on beta.2 with setup complete. Its private beta.3 test copy is local.
+- **Root causes fixed in `1.0.6-beta.4` (`versionCode = 10`, commit `27607b5`):**
+  1. Leftover uninstalled-with-data package stub on User 100 (`cloneUser`, old private-signed `1.0.6-beta.2` key `36b5feda`) blocked installing public APKs. Purged globally via `adb uninstall com.analoganchor.nxtpaperguard`; installed `1.0.6-beta.4` strictly on User 0 with the permanent public certificate (`434a6ec4...`).
+  2. Stale previous-boot and same-boot dead-daemon `/data/local/tmp/nxtpaper_guard.lock/` wedged `GuardRuntime.deployFiles()`. Fixed in `GuardRuntime.kt` via `dead_valid_pid`, `recoverStaleBeforeStart()` (calling bundled `reset-stale`), `controllerUpToDate()`, safe dead-PID lock cleanup under `operation.lock`, and clearing stale `^ERROR:` state caches before `nohup`.
+  3. Reopening/restarting the app or reconnecting Shizuku only polled `STATUS`. Added `AutoResumePolicy.kt` and wired `MainActivity.kt` to auto-start once per visit/reconnect when `desired == true`, while surfacing an attention summary + auto-expanding recovery UI if an unrecoverable conflict exists.
+  4. Hardened `nxtpaper_guard.sh` idle phases (`WAIT_SWITCH`/`IDLE`/`WAIT_OFF`) to tolerate up to 10 consecutive transient `settings list secure` hiccups without issuing commands, preserving 3-tick fail-fast during active commitments.
+- **Verification completed:**
+  - `python -m unittest -q`: **278 passed** (`OK`).
+  - `.\gradlew.bat testDebugUnitTest lintDebug assembleRelease`: **BUILD SUCCESSFUL**.
+  - `scripts/verify_publication.py --require-screenshots`: **passed** for `1.0.6-beta.4` / code `10`, SHA-256 `38343dcf011bfc1b2556a4fb5920a6f4742a89aff99073ebd87fdc11f63d89a`, permanent public cert `434a6ec4f84e1720f8f05e826fe2ccc0d148c47df73e561eac02d1b6f0845202`.
+  - Archived locally under ignored `dist/resume-reliability-1.0.6-beta.4/E-Ink-Precommitment-Mode-1.0.6-beta.4.apk` (+ `.sha256`).
+  - Live TCL handset (`T807D` / `Frida`, Android 16 `AMD9`, User 0): passed full guided physical+software setup (`QUALIFIED`), normal Start (`WAIT_SWITCH`), previous-boot stale-lock cold restart recovery, same-boot `SIGKILL` warm reopen recovery, and stale `ERROR` cache warm reopen recovery.
+- **Published to GitHub:**
+  - Branch `codex/nxtpaper-demo` pushed at commit `27607b5eda5e1758d46b96ed6229f5e1b0e5b8df` (preceded by `5c041a1` for 23 Nov community docs).
+  - Tag `v1.0.6-beta.4` and GitHub prerelease published at `https://github.com/arazi-hash/TCL_NXTPAPER_E-Ink-Pre-Commitment-Mode/releases/tag/v1.0.6-beta.4` with `E-Ink-Precommitment-Mode-1.0.6-beta.4.apk`, `.sha256`, and `RELEASE_NOTES.md`; anonymous public APK download verified byte-for-byte.
+
+## In progress or not yet done
+
+- ShizuCoreFetch crawls GitHub asynchronously; monitor `Verify CoreFetch sync` GitHub Actions run to confirm catalog picks up `v1.0.6-beta.4`.
+
+## Verification and working tree
+
+- Branch: `codex/nxtpaper-demo` synced with `origin`.
+- Connected TCL currently has `1.0.6-beta.4` (`versionCode = 10`, User 0) installed, `QUALIFIED`, and live guard running in `WAIT_SWITCH`.
+
+## Exact next action
+
+Optionally check the `Verify CoreFetch sync` workflow run and let the founder test flipping the physical NXTPAPER switch into a live commitment.
+
+## Resume prompt
+
+Read AGENTS.md, HANDOFF/START_HERE.md, this checkpoint and its referenced task files in this project. Check the actual files and current working state, then continue the unfinished task within the existing authorization. Preserve unrelated work and save updated checkpoints as you go.
